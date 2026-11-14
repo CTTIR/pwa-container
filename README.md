@@ -60,6 +60,31 @@ Survey responses are anonymous by construction:
   on. Closing the whole survey (every course at once) is left to the global administration. A
   survey without courses is closed as a whole, also from its organiser entry.
 
+
+### Recovering an interrupted coded submission
+
+Code consumption and answer storage deliberately use separate commits. If the
+server stops after consuming a code but before storing the answer, that code can
+remain used without a response. Automatic crash consistency is not guaranteed.
+An ordinary write exception is compensated; process death cannot run that cleanup.
+
+First retry the pending submission on the same device. If the response was already
+stored, its submission identifier makes the retry a duplicate rather than a new
+response. If the code is refused, the application keeps the answers as a draft and
+asks for another code. Keep that draft and ask the organiser for a replacement
+code for the same course; enter it on the review page and submit again. Device
+storage failures, draft expiry or clearing browser data can prevent this recovery.
+A replacement code does not recover an answer that is no longer on the device.
+
+Organisers should follow their course's replacement-code procedure without asking
+participants to disclose their answers. Do not automatically reset used codes:
+a used mark alone cannot distinguish an earlier response from an interrupted
+submission. No recovery journal linking codes to response identifiers is stored.
+The crash-boundary tests record this limitation, and the browser recovery test
+checks draft preservation and submission with a replacement code. These checks do
+not establish atomic submission or power-loss durability.
+
+
 ## How it works
 
 | Part | Technology |

@@ -145,3 +145,40 @@ test('gated questionnaire hides questions until a known code unlocks submission'
   await expect(page.getByRole('heading', { name: 'Feedback received' })).toBeVisible();
   expect((await dataset(request, 'gated-feedback')).rows).toHaveLength(1);
 });
+
+test('a consumed-code crash preserves the draft for a replacement code', async ({ page, request }, testInfo) => {
+  const response = await request.post('/admin/api/results/crash-feedback/courses', {
+    headers: adminHeaders, data: { label: 'Crash recovery fixture', eventDate: '2026-01-01', count: 2 },
+  });
+  expect(response.status()).toBe(201);
+  const { codes } = await response.json() as { codes: string[] };
+  const value = 'Draft retained after an interrupted synthetic submission';
+  await answer(page, 'crash-feedback', value, codes[0]);
+  // The test-only preload kills the server after the code commit. The fixture
+  // restarts it once on the same disposable databases; production code is untouched.
+  await page.getByRole('button', { name: 'Submit answers', exact: true }).click();
+  const pending = page.getByRole('heading', { name: 'Saved but not sent yet' });
+  const refused = page.getByText(/This code is unknown or has already been used|This code has already been used/);
+  await expect.poll(async () => await pending.isVisible() || await refused.isVisible()).toBe(true);
+  await expect.poll(async () => {
+    try { return (await request.get('/healthz')).ok(); } catch { return false; }
+  }).toBe(true);
+  if (await pending.isVisible()) await page.getByRole('button', { name: 'Try again now', exact: true }).click();
+  await expect(refused).toBeVisible();
+  expect((await dataset(request, 'crash-feedback')).rows).toHaveLength(0);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Your comment', exact: true })).toHaveValue(value);
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Your comment', exact: true })).toHaveValue(value);
+  await page.screenshot({ path: testInfo.outputPath('recovered-draft.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Review', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Access code', exact: true }).fill(codes[1]);
+  await page.getByRole('button', { name: 'Submit answers', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Feedback received' })).toBeVisible();
+  const stored = await dataset(request, 'crash-feedback');
+  expect(stored.rows).toHaveLength(1);
+  expect(JSON.stringify(stored.rows)).toContain(value);
+  expect(JSON.stringify(stored.rows)).not.toContain(codes[0]);
+  expect(JSON.stringify(stored.rows)).not.toContain(codes[1]);
+  await page.screenshot({ path: testInfo.outputPath('replacement-confirmed.png'), fullPage: true });
+});
