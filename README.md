@@ -309,6 +309,78 @@ These limits are inherent; deployments should state them.
 - **Basic authentication** has no logout. Organisers should sign in only on their own devices
   and close the browser afterwards.
 
+## Cold backup and restore
+
+Backups contain confidential answers, photos and password hashes. Keep them encrypted, restrict
+access, and define a retention period: deleting a response or changing a password in the live
+service does not remove its older copy from a backup. Store the decryption secret separately.
+Never combine code and answer databases from different snapshots. A backup preserves the state
+that was actually committed; it does not repair the independent-commit crash window described
+above or recover answers that never reached the server.
+
+1. Close every course and survey, stop static-app record collection, and stop the application
+   container before copying anything (`docker compose stop pwa-container` with your deployment's
+   Compose file). Confirm it has stopped and no other process writes its data. Do not take live
+   file copies or repeated snapshots while collecting responses: they can both be inconsistent
+   and reveal changes that weaken anonymity. Keep routing closed during a restore rehearsal.
+2. Make one private deployment snapshot containing the **entire** `/data` volume (including
+   `apps.sqlite`, per-app databases, photos, uploaded apps and `admin-passwords.json`), the
+   provisioned `/surveys` and `/themes` directories, and the exact base `admins.json`. Include any
+   password-override file configured outside `/data`. Preserve file bytes and permissions, and
+   record the image digest/source version, Compose configuration and required environment
+   settings. Do not copy only the answer database or CSV export: those cannot restore codes,
+   release flags, uploaded content or changed passwords. Treat configuration secrets as part of
+   the confidential snapshot. Keep code slips and participant identities out of it.
+3. Encrypt the snapshot and verify a full restore before relying on it. For a prepared private
+   host directory, this Bash example avoids an unencrypted tar file and uses an isolated GnuPG
+   home. Replace the paths; GnuPG prompts for the encryption passphrase. Keep the source private
+   and remove temporary plaintext copies according to your storage policy after verification.
+
+   ```bash
+   set -euo pipefail
+   umask 077
+   backup_keyring=$(mktemp -d)
+   chmod 700 "$backup_keyring"
+   cleanup_backup_keyring() {
+     GNUPGHOME="$backup_keyring" gpgconf --kill all || true
+     rm -rf "$backup_keyring"
+   }
+   trap cleanup_backup_keyring EXIT
+   tar -C /private/deployment-snapshot -cf - . |
+     GNUPGHOME="$backup_keyring" gpg --symmetric --cipher-algo AES256 --output /private/pwa-backup.tar.gpg
+   # Restore into a NEW, empty, private directory; never extract over live state.
+   mkdir -m 700 /private/restore-rehearsal
+   GNUPGHOME="$backup_keyring" gpg --decrypt /private/pwa-backup.tar.gpg |
+     tar -C /private/restore-rehearsal -xpf -
+   # The EXIT trap removes only this temporary keyring, including on failure.
+   ```
+
+   A failed decryption/extraction can leave partial plaintext in the private restore directory.
+   Keep it isolated, inspect the failure, and explicitly dispose of or retain that directory
+   under your storage policy; the trap deliberately does not delete restored data.
+
+4. Compare restored files and permissions with the stopped snapshot, and run SQLite
+   `PRAGMA integrity_check` on every `.sqlite` file before opening the application. Restore the
+   complete data tree into a fresh volume and reattach the provisioned files and configuration.
+   The image runs as **UID/GID 10001:10001**: its writable data and generated Traefik file must
+   be writable by that identity; mounted credentials/definitions must be readable. Preserve
+   restrictive modes rather than making files world-writable. The named-volume copy and owner
+   restoration steps depend on the host and must be rehearsed there.
+5. Start the same image version in an isolated deployment with public routing disabled. Verify
+   administrator access with the password valid at the snapshot, refusal of its superseded
+   password, expected app/response/record/photo counts, anonymous exports, revoked codes and
+   closed-course release rules. Verify uploaded and provisioned content. Do not reopen released
+   courses or reset consumed codes as a recovery shortcut. Reconcile any responses or password
+   changes since the snapshot before deciding whether to replace production; a restore rolls
+   them back. Do not run old and restored deployments as simultaneous collectors.
+
+`npm test -- tests/unit/backup-restore.test.ts` rehearses a cold relocation with synthetic data,
+password overrides, uploaded/provisioned assets, closed/released courses, code refusal and
+anonymous exports. An encrypted tar/GnuPG roundtrip has also been qualified on a local Node.js
+24 filesystem. These checks do not qualify Docker volume permissions on your host, live backups,
+power-loss consistency or a deployed disaster-recovery procedure. Complete that host-specific
+rehearsal before depending on backups operationally.
+
 ## Develop
 
 ```bash

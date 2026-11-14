@@ -21,7 +21,7 @@ services:
       - ./surveys:/surveys:ro
       - ./themes:/themes:ro
       - ./admins.json:/config/admins.json:ro
-      # Pre-create this file (owned by uid 1000) inside Traefik's file-provider directory.
+      # Pre-create this file (owned by uid 10001) inside Traefik's file-provider directory.
       - ${TRAEFIK_DYNAMIC_DIR}/pwa-container.yml:/traefik/pwa-container.yml
     networks: [proxy]
     read_only: true
