@@ -300,3 +300,22 @@ With `APP_DOMAIN=localhost` and `ADMIN_HOST=pwa.localhost`, Chromium resolves
 ## Licence
 
 No licence has been chosen yet. Public visibility alone does not grant permission to reuse the code.
+
+## Browser regression checks
+
+Use Node.js 24, then run `npm ci`, `npx playwright install chromium` and
+`npm run test:browser`. The command builds the production participant and administrator
+pages and runs Chromium against the real server on `127.0.0.1:4187`. The port must be free;
+an existing server is never reused. Linux CI installs Chromium system dependencies with
+`npx playwright install --with-deps chromium`.
+
+The harness creates synthetic surveys, credentials and SQLite databases in a temporary
+directory, and removes them when the server exits. Deployment environment paths and routing
+settings are not inherited. The tests cover offline reload/resend, required-field and invalid
+photo handling, single-use codes, course closure and result release, scoped administration,
+JSON download and gated questionnaire entry. Failure screenshots and traces are retained in
+`test-results/` and an HTML report in `playwright-report/` (CI retains these for seven days).
+The offline assertions verify durable pending state and one stored answer after reconnecting;
+a request may reach the server before its acknowledgement is lost. They do not prove zero
+server writes under a physical network outage. These checks do not qualify physical camera
+permissions, signed deployments, power-loss recovery, backup/restore or every mobile browser.

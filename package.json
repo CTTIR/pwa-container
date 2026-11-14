@@ -11,7 +11,7 @@
     "start": "node server/main.ts",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "npm run build && playwright test"
   },
   "dependencies": {
     "qrcode": "^1.5.4",
