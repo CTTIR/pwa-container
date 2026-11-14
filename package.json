@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Self-hosted container for anonymous survey PWAs: offline-tolerant questionnaires, central anonymous storage, protected results export",
   "author": "R. Heller <raban.heller@outlook.com>",
+  "license": "MIT",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

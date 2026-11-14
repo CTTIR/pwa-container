@@ -299,7 +299,13 @@ With `APP_DOMAIN=localhost` and `ADMIN_HOST=pwa.localhost`, Chromium resolves
 
 ## Licence
 
-No licence has been chosen yet. Public visibility alone does not grant permission to reuse the code.
+MIT, copyright © 2026 R. Heller. See [LICENSE](LICENSE).
+Third-party dependencies retain their own licenses. Their runtime notices are
+included in [public/THIRD_PARTY_NOTICES.txt](public/THIRD_PARTY_NOTICES.txt). That
+file also contains the application license and is copied into the built site
+and container.
+Keep those notices when redistributing the built application, and refresh them
+when changing dependencies.
 
 ## Browser regression checks
 
