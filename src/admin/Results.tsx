@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { applyThemeIcon } from '../theme.ts';
 import { Inline } from '../components/RichText.tsx';
 import { Shell } from '../components/Shell.tsx';
 import { Courses, PrintSheet, type CodeSheet } from './Courses.tsx';
@@ -35,6 +36,7 @@ export function Results({ surveyId }: { surveyId: string }) {
   const [busy, setBusy] = useState(false);
   const [course, setCourse] = useState('');
   const [sheet, setSheet] = useState<CodeSheet | null>(null);
+  useEffect(() => { void applyThemeIcon(data?.definition.theme); }, [data?.definition.theme]);
   const courseRef = useRef('');
   const loadSeq = useRef(0);
 
